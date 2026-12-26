@@ -73,7 +73,7 @@ class TestSafety(unittest.TestCase):
             self.assertEqual(self.lvl(c), "blocked", c)
 
     def test_dangerous(self):
-        for c in ["rm notes.txt", "kill 1234", "sudo shutdown now", "sudo apt purge vim"]:
+        for c in ["rm notes.txt", "kill 1234", "sudo shutdown now", "sudo apt purge vim", "sudo mdk4 wlan0 d"]:
             self.assertEqual(self.lvl(c), "dangerous", c)
 
     def test_caution(self):
@@ -87,3 +87,19 @@ class TestSafety(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMisses(unittest.TestCase):
+    def test_log_and_report(self):
+        import importlib, os, tempfile
+        os.environ["XDG_STATE_HOME"] = tempfile.mkdtemp()
+        from nlcmd import misses
+        importlib.reload(misses)
+        misses.log("unknown", "make my wifi faster")
+        misses.log("unknown", "Make my wifi faster")
+        misses.log("edited", "list files", "ls -lah .", "ls -la")
+        r = misses.report()
+        self.assertIn("2x  Make my wifi faster", r)
+        self.assertIn("->  ls -la", r)
+        self.assertEqual(misses.forget(), "Miss log cleared.")
+        del os.environ["XDG_STATE_HOME"]

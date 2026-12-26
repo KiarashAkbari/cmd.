@@ -28,6 +28,7 @@ exec $SHELL
 cmd install firefox
 cmd mount drive D                 # attach your Windows D: drive (read-only)
 cmd --explain list usb devices    # see what it would do, run nothing
+cmd --misses                      # what it couldn't handle, kept only on your machine
 cmd --help
 cmd --uninstall
 ```
@@ -55,6 +56,12 @@ Every command is checked before you see it and again after you edit it:
 
 Every suggestion passes the safety filter and waits on an editable line for your Enter.
 If a folder in the command doesn't exist, or a search finds nothing, it tells you.
+
+## Learning from misses
+cmd. keeps a small local list (`~/.local/state/nlcmd/misses.tsv`, max 1000 lines) of requests it
+didn't understand, ones that fell back to tldr, and suggestions you edited. Nothing leaves your
+machine. `cmd --misses` shows the most common ones; turn them into built-ins in `nlcmd/intents.py`.
+Turn it off with `export NLCMD_NO_LOG=1`, clear it with `cmd --forget`.
 
 ## Add a task / retrain (dev only)
 ```

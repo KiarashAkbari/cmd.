@@ -8,7 +8,7 @@ _nlcmd_py() { PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@"; }
 _nlcmd() {
     emulate -L zsh
     case "$1" in
-        ""|-h|--help|-V|--version|--explain)
+        ""|-h|--help|-V|--version|--explain|--misses|--forget)
             _nlcmd_py "${@:---help}"; return 0 ;;
         --uninstall)
             bash "$NLCMD_HOME/shell/uninstall.sh"; return ;;
@@ -44,6 +44,9 @@ _nlcmd() {
             break
         fi
     done
+
+    # Remember edits locally, so frequent fixes can become built-ins (cmd --misses).
+    [ "$line" != "$suggestion" ] && _nlcmd_py --log-edit "$*" "$suggestion" "$line"
 
     # Re-check after editing: the user may have changed it.
     IFS=$'\x1f' read -r level reason <<< "$(_nlcmd_py --check "$line")"

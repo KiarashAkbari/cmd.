@@ -15,7 +15,7 @@ import re
 import shlex
 import sys
 
-from . import lookup, model, safety
+from . import lookup, misses, model, safety
 from . import slots as S
 from .intents import INTENTS
 
@@ -172,6 +172,8 @@ HELP = """cmd. - plain English in, Linux command out (offline)
 usage:
   cmd <what you want to do>      e.g.  cmd install firefox
   cmd --explain <request>        show what each tier thinks, run nothing
+  cmd --misses                   requests I couldn't handle (kept only on this machine)
+  cmd --forget                   clear that list
   cmd --help | --version | --uninstall
 
 The command lands on an editable line: Enter runs it, Ctrl+C cancels.
@@ -188,6 +190,12 @@ def main(argv):
         from . import __version__
         _err(f"cmd. {__version__}")
         return 1
+    if argv and argv[0] == "--misses":
+        _err(misses.report()); return 1
+    if argv and argv[0] == "--forget":
+        _err(misses.forget()); return 1
+    if argv and argv[0] == "--log-edit":         # wrapper: request, suggested, final
+        misses.log("edited", *argv[1:4]); return 0
     if argv and argv[0] == "--check":          # used by the shell wrapper after you edit
         level, reasons = safety.check(" ".join(argv[1:]))
         print(SEP.join([level, "; ".join(reasons)]))
@@ -206,6 +214,11 @@ def main(argv):
         if note:
             _err(f"note:   {note}")
         return 1                                # wrapper prints nothing, runs nothing
+    level, command, reason, note, _ = result
+    if level == "unknown":              # includes cancelled tldr menus: those options missed too
+        misses.log("unknown", text)
+    elif note.startswith("From tldr"):
+        misses.log("tldr", text, command)
     print(SEP.join(x.replace(SEP, " ").replace("\n", " ") for x in result))
     return 2 if result[0] == "unknown" else 0
 

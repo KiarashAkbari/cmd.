@@ -37,6 +37,8 @@ _DANGEROUS = [
     (r"\bmv\b.*\s/(etc|usr|bin|boot|lib)\b", "moves system files"),
     (r">\s*/etc/", "overwrites a system config file"),
     (r"\bdd\b", "raw disk copy"),
+    (r"\b(mdk3|mdk4|aireplay-ng|hping3|ettercap|bettercap|arpspoof|hydra|medusa)\b",
+     "network attack / password-cracking tool: only use on networks you own"),
 ]
 
 # Patterns that change the system but are usually fine.
