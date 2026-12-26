@@ -74,6 +74,16 @@ def _file_arg(cmd):
     return build
 
 
+def _mount(t):
+    from .drives import mount_command
+    return mount_command(t)[0]
+
+
+def _unmount(t):
+    from .drives import unmount_command
+    return unmount_command(t)
+
+
 def _diff(t):
     f = S.files(t)
     return f"diff -u {S.q(f[0])} {S.q(f[1])}" if len(f) >= 2 else None
@@ -196,6 +206,14 @@ INTENTS = {
         "show disk partitions", "list my drives", "list disks", "what drives do i have",
         "show partitions", "where is my usb drive mounted", "list block devices", "show all disks",
         "which drives are connected", "where are my drives mounted"]),
+    "mount_drive": (_mount, [
+        "mount drive {letter}", "open drive {letter}", "mount my windows drive", "access drive {letter}",
+        "mount the {letter} drive", "connect my windows partition", "mount the ntfs partition",
+        "make drive {letter} available", "mount my usb drive", "mount drive {letter} writable",
+        "i can't see my {letter} drive", "attach drive {letter}", "mount windows partition read write"]),
+    "unmount_drive": (_unmount, [
+        "unmount drive {letter}", "unmount the {letter} drive", "eject drive {letter}",
+        "safely remove drive {letter}", "umount drive {letter}", "disconnect drive {letter}"]),
     "system_logs": (_fixed("journalctl -p err -b --no-pager | tail -n 50"), [
         "show system logs", "show recent errors", "system errors", "check the logs for errors",
         "what went wrong on boot", "show warnings since boot", "view system log"]),

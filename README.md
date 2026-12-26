@@ -26,6 +26,7 @@ exec $SHELL
 ## Use
 ```
 cmd install firefox
+cmd mount drive D                 # attach your Windows D: drive (read-only)
 cmd --explain list usb devices    # see what it would do, run nothing
 cmd --help
 cmd --uninstall
@@ -45,7 +46,7 @@ Every command is checked before you see it and again after you edit it:
 - blocked (rm -rf /, mkfs, dd to a disk, curl | sh...): never run
 
 ## How it works
-1. **Tier 1, tiny model** (~625 KB): a pure-Python int8 classifier picks one of 41 built-in tasks
+1. **Tier 1, tiny model** (~625 KB): a pure-Python int8 classifier picks one of 43 built-in tasks
    and fills in files, folders and names. About 60 ms total per call.
 2. **Tier 2, offline tldr lookup** (~1.9 MB): for anything else, searches ~31,000 examples from
    tldr-pages and shows the 3 closest; you pick one. Tools already installed on your machine and

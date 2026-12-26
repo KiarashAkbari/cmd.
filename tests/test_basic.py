@@ -33,6 +33,35 @@ class TestSuggest(unittest.TestCase):
         self.assertNotIn("rm -rf", c)
 
 
+class TestDrives(unittest.TestCase):
+    # lsblk -J output shaped like a real dual-boot laptop
+    DATA = {"blockdevices": [{"name": "nvme0n1", "path": "/dev/nvme0n1", "size": 256060514304, "fstype": None,
+             "label": None, "mountpoints": [None], "children": [
+        {"name": "nvme0n1p1", "path": "/dev/nvme0n1p1", "size": 1073741824, "fstype": "vfat", "label": None, "mountpoints": ["/boot/efi"]},
+        {"name": "nvme0n1p2", "path": "/dev/nvme0n1p2", "size": 170293313536, "fstype": "ext4", "label": None, "mountpoints": ["/"]},
+        {"name": "nvme0n1p4", "path": "/dev/nvme0n1p4", "size": 83859886080, "fstype": "ntfs", "label": "Data", "mountpoints": [None]},
+        {"name": "nvme0n1p5", "path": "/dev/nvme0n1p5", "size": 779091968, "fstype": "ntfs", "label": None, "mountpoints": [None]}]}]}
+
+    def test_mount_readonly(self):
+        from nlcmd.drives import mount_command
+        cmd, note = mount_command("mount drive D", self.DATA)
+        self.assertEqual(cmd, "sudo mkdir -p /mnt/d && sudo mount -t ntfs3 -o ro /dev/nvme0n1p4 /mnt/d && ls /mnt/d")
+
+    def test_mount_writable(self):
+        from nlcmd.drives import mount_command
+        cmd, _ = mount_command("mount drive d writable", self.DATA)
+        self.assertIn("-o uid=$(id -u),gid=$(id -g) /dev/nvme0n1p4", cmd)
+
+    def test_no_drives(self):
+        from nlcmd.drives import mount_command
+        self.assertIsNone(mount_command("mount drive d", {"blockdevices": []})[0])
+
+    def test_letter(self):
+        from nlcmd.drives import letter
+        for t, l in [("mount drive D", "d"), ("open the E drive", "e"), ("mount d: please", "d"), ("mount my windows drive", "")]:
+            self.assertEqual(letter(t), l, t)
+
+
 class TestSafety(unittest.TestCase):
     def lvl(self, c):
         return safety.check(c)[0]

@@ -44,6 +44,8 @@ def _missing_path_note(command):
         return ""
     for p in parts[1:]:
         if p.startswith(("/", "~")) and not p.startswith("/dev/"):
+            if re.match(r"/mnt/[a-z]$", p) and os.path.isdir(p) and not os.path.ismount(p):
+                return f"{p} exists but nothing is mounted there. Mount it first:  cmd mount drive {p[-1]}"
             if not os.path.exists(os.path.expanduser(p)):
                 hint = ""
                 if re.match(r"/mnt/[a-z]$", p):
@@ -131,12 +133,20 @@ def suggest(text, explain=False, interactive=False):
                 (options and options[0][1] >= STRONG_COVERAGE)))
 
     if use_tier1:
-        command = INTENTS[intent][0](text)
+        if intent == "mount_drive":
+            from .drives import mount_command
+            command, note = mount_command(text)
+            if not command:
+                return "unknown", "", note, "", ""
+        else:
+            command = INTENTS[intent][0](text)
         if not command:
             return ("unknown", "", f"Looks like '{intent.replace('_', ' ')}', but I couldn't tell which "
                     "file, folder or name. Try being more specific.", "", "")
         if intent in PATH_INTENTS:
             note = _missing_path_note(command)
+            if intent == "find_file" and note.startswith("/mnt/"):
+                note = note.split(" Drives are")[0] + " Mount it first:  cmd mount drive " + command.split()[1][-1]
         if not note and intent in FILE_INTENTS:
             note = _missing_file_note(text)
         on_empty = SEARCHES.get(intent, "")
