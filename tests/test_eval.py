@@ -53,7 +53,7 @@ class TestEval(unittest.TestCase):
     def test_accuracy(self):
         ok, misses = 0, []
         for text, want in CASES:
-            level, got, _ = suggest(text)
+            level, got = suggest(text)[:2]
             got = None if level == "unknown" else got
             if got == want:
                 ok += 1

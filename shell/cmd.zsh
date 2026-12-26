@@ -10,9 +10,10 @@ _nlcmd() {
         return 1
     fi
 
-    local out level suggestion reason line ok
+    local out level suggestion reason note on_empty line ok res st
     out="$(PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@")"
-    IFS=$'\x1f' read -r level suggestion reason <<< "$out"
+    IFS=$'\x1f' read -r level suggestion reason note on_empty <<< "$out"
+    [[ -n "$note" ]] && print -P "%F{cyan}${note//\%/%%}%f"
 
     case "$level" in
         unknown)
@@ -46,6 +47,11 @@ _nlcmd() {
     fi
 
     print -s -- "$line"   # so Up-arrow finds the real command
+    if [[ -n "$on_empty" && "$line" == "$suggestion" ]]; then
+        res="$(eval "$line")"; st=$?
+        if [[ -n "$res" ]]; then print -r -- "$res"; else echo "$on_empty"; fi
+        return $st
+    fi
     eval "$line"
 }
 

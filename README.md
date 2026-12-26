@@ -28,22 +28,33 @@ Every command is checked before you see it and again after you edit it:
 - blocked (rm -rf /, mkfs, dd to a disk, curl | sh...): never run
 
 ## How it works
-Tier 1 (this step): a tiny int8 linear classifier (~600 KB, pure Python, no numpy at runtime)
-picks one of 37 tasks, then slot rules fill in names, files and folders. Under ~1 ms per request.
-Unsure -> it says so instead of guessing.
+1. **Tier 1, tiny model** (~625 KB): a pure-Python int8 classifier picks one of 38 built-in tasks
+   and fills in files, folders and names. About 60 ms total per call.
+2. **Tier 2, offline tldr lookup** (~1.9 MB): for anything else, searches ~31,000 examples from
+   tldr-pages and shows the 3 closest; you pick one. Tools already installed on your machine and
+   well-known tools rank higher. Leftover `{{...}}` parts are yours to fill in. About 0.4 s.
+3. Unsure at both tiers: it says so instead of guessing.
+
+Every suggestion passes the safety filter and waits on an editable line for your Enter.
+If a folder in the command doesn't exist, or a search finds nothing, it tells you.
 
 ## Add a task / retrain (dev only)
 ```
 sudo apt install python3-numpy
 # edit nlcmd/intents.py, then:
-python3 train.py
+python3 train.py          # tier 1, ~30 s
+python3 build_tldr.py     # tier 2 index, downloads tldr-pages
 python3 -m unittest discover -s tests -t . -v
 ```
-`cmd --explain <text>` is not wired yet; use `python3 -m nlcmd --explain <text>` to see top guesses.
+See what each tier thinks: `python3 -m nlcmd --explain list usb devices`
 
 ## Status
-- [x] Step 1: shell wrapper + safety filter
-- [x] Step 2: tier 1 tiny model (37 tasks)
-- [ ] Step 3: tier 2 offline tldr lookup
+- [x] Step 1: shell wrapper (bash + zsh) + safety filter
+- [x] Step 2: tier 1 tiny model
+- [x] Step 3: tier 2 offline tldr lookup
 - [ ] Step 4: tier 3 optional small LLM
 - [ ] Step 5: packaging
+
+## Credits
+Tier-2 examples come from [tldr-pages](https://github.com/tldr-pages/tldr),
+(c) the tldr-pages team and contributors, licensed CC BY 4.0.

@@ -22,14 +22,14 @@ class TestSuggest(unittest.TestCase):
         self.assertEqual(cmd("where is notes.md"), "find ~ -iname notes.md 2>/dev/null")
 
     def test_remove_is_dangerous(self):
-        level, c, _ = suggest("remove vlc")
+        level, c = suggest("remove vlc")[:2]
         self.assertEqual((level, c), ("dangerous", "sudo apt remove vlc"))
 
     def test_unknown(self):
         self.assertEqual(suggest("make me a sandwich")[0], "unknown")
 
     def test_injection_rejected(self):
-        level, c, _ = suggest("install firefox; rm -rf /")
+        level, c = suggest("install firefox; rm -rf /")[:2]
         self.assertNotIn("rm -rf", c)
 
 

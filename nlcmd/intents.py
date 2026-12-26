@@ -74,6 +74,16 @@ def _file_arg(cmd):
     return build
 
 
+def _tail(t):
+    f = S.files(t)
+    if not f:
+        return None
+    if any(w in t.lower() for w in ("follow", "live", "watch", "real time", "realtime", "as it")):
+        return f"tail -f {S.q(f[0])}"
+    n = S.number(t)
+    return f"tail -n {n or 20} {S.q(f[0])}"
+
+
 def _extract(t):
     f = S.files(t)
     if not f:
@@ -222,6 +232,10 @@ INTENTS = {
     "show_file": (_file_arg("cat"), [
         "show {file}", "print {file}", "display the contents of {file}", "what's inside {file}",
         "read {file}", "cat {file}", "open {file} in the terminal"]),
+    "tail_file": (_tail, [
+        "show last {num} lines of {file}", "last lines of {file}", "tail {file}", "end of {file}",
+        "follow {file}", "watch {file} live", "show the last {num} lines in {file}",
+        "follow the log {file} in real time", "see new lines in {file} as they come"]),
     "count_lines": (_file_arg("wc -l"), [
         "how many lines in {file}", "count lines of {file}", "line count of {file}",
         "number of lines in {file}"]),
@@ -265,6 +279,6 @@ NONE_PHRASES = [
     "how are you", "play some music", "order a pizza", "what is love", "explain quantum physics",
     "send an email to my boss", "book a flight", "set an alarm", "what's 2 plus 2",
     "open facebook", "call mom", "good morning", "recommend a movie", "draw a cat",
-    "configure my vpn with two factor and sync to the cloud", "make my code faster",
-    "fix my wifi driver crash after kernel update", "convert video to mp4 with subtitles",
+    "who is the president", "what should i eat for dinner", "how tall is mount everest",
+    "sing a song", "what day is christmas", "are you a robot", "i love you", "say something funny",
 ]
