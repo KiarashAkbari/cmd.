@@ -28,6 +28,7 @@ _BLOCKED = [
 _DANGEROUS = [
     (r"\brm\b", "deletes files"),
     (r"\bshred\b", "destroys file contents"),
+    (r"\bgio\s+trash\s+--empty\b", "permanently deletes everything in the trash"),
     (r"\b(kill|pkill|killall)\b", "stops processes"),
     (r"\bchmod\s+(-[a-zA-Z]*\s+)*-R\b|\bchown\s+(-[a-zA-Z]*\s+)*-R\b", "recursive permission change"),
     (r"\bapt(-get)?\s+(remove|purge|autoremove)\b", "removes packages"),

@@ -240,7 +240,7 @@ INTENTS = {
         "open settings", "open the calculator"]),
     "list_disks": (_fixed("lsblk -e7 -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS"), [
         "show disk partitions", "list my drives", "list disks", "what drives do i have",
-        "show partitions", "where is my usb drive mounted", "list block devices", "show all disks",
+        "show partitions", "where are my disks mounted", "list block devices", "show all disks",
         "which drives are connected", "where are my drives mounted"]),
     "mount_drive": (_mount, [
         "mount drive {letter}", "open drive {letter}", "mount my windows drive", "access drive {letter}",
@@ -351,3 +351,8 @@ NONE_PHRASES = [
     "who is the president", "what should i eat for dinner", "how tall is mount everest",
     "sing a song", "what day is christmas", "are you a robot", "i love you", "say something funny",
 ]
+
+
+# Everyday problems for beginners (free up space, wifi, volume, battery...).
+from .everyday import INTENTS_EXTRA  # noqa: E402
+INTENTS.update(INTENTS_EXTRA)

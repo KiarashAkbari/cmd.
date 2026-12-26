@@ -20,6 +20,8 @@ _nlcmd() {
     [[ -n "$note" ]] && print -P "%F{cyan}${note//\%/%%}%f"
 
     case "$level" in
+        info)
+            return 0 ;;
         unknown)
             echo "cmd: $reason"; return 2 ;;
         blocked)

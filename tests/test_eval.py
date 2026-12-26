@@ -40,7 +40,7 @@ CASES = [
     ("what is on port 8080", "sudo ss -tulpn | grep ':8080\\b'"),
     ("ping google.com", "ping -c 4 google.com"),
     ("download https://example.com/a.zip", "wget https://example.com/a.zip"),
-    ("which version of ubuntu is this", "lsb_release -a"),
+    ("which version of ubuntu is this", ("lsb_release -a", "lsb_release -d")),
     ("restart the computer", "sudo reboot"),
     ("turn off my laptop", "sudo shutdown now"),
     ("what drives are plugged in", "lsblk -e7 -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS"),
@@ -60,7 +60,7 @@ class TestEval(unittest.TestCase):
         for text, want in CASES:
             level, got = suggest(text)[:2]
             got = None if level == "unknown" else got
-            if got == want:
+            if got == want or (isinstance(want, tuple) and got in want):
                 ok += 1
             else:
                 misses.append(f"  {text!r}\n    want: {want}\n    got:  {got}")

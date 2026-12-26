@@ -64,11 +64,78 @@ def _missing_file_note(text):
             f"({os.getcwd()}). Use the full path, or cd there first.")
 
 
+_EXPLAIN = re.compile(r"^(?:explain|what does|what do|meaning of)\s+(.+?)(?:\s+(?:do|does|mean))?\s*\??$", re.I)
+
+
+def _explain(text):
+    """'explain tar -xzf a.tgz' -> print what it does. Returns True if handled."""
+    m = _EXPLAIN.match(text.strip())
+    if not m:
+        return False
+    target = m.group(1).strip().strip("`'\"")
+    found = lookup.explain(target)
+    if not found:
+        return False
+    name, summary, examples = found
+    level, reasons = safety.check(target)
+    _err(f"{name}: {summary}")
+    if examples:
+        _err("Closest examples:")
+        for desc, cmd in examples:
+            _err(f"  - {desc}\n      {cmd}")
+    m = re.search(r"\bchmod\s+(?:-R\s+)?([0-7]{3})\b", target)
+    if m:
+        names = {"7": "read, write, run", "6": "read, write", "5": "read, run", "4": "read only",
+                 "3": "write, run", "2": "write only", "1": "run only", "0": "nothing"}
+        o, g, x = m.group(1)
+        _err(f"{m.group(1)} means: owner can {names[o]}; group can {names[g]}; everyone else can {names[x]}.")
+    if level in ("dangerous", "blocked"):
+        _err(f"Warning ({level}): {'; '.join(reasons)}")
+    _err("(source: tldr-pages, CC BY 4.0)")
+    return True
+
+
+def _not_installed_note(command):
+    """'brightnessctl isn't installed. Try: cmd install brightnessctl'."""
+    import shutil
+    from .everyday import PACKAGE_OF
+    if "$(" in command.split("|")[0] and not command.startswith("upower"):
+        return ""
+    words = [w for w in command.replace("&&", " ").replace(";", " ").split()]
+    while words and words[0] in ("sudo", "nohup", "env", "time"):
+        words = words[1:]
+    if not words:
+        return ""
+    exe = words[0]
+    if exe in ("fc", "cd", "echo", "paste") or shutil.which(exe):
+        return ""
+    if "chrome" in exe:
+        return ("Chrome isn't installed, and Ubuntu's apt doesn't carry it. Get the .deb from "
+                "google.com/chrome, or use Chromium:  cmd install chromium")
+    pkg = PACKAGE_OF.get(exe, exe)
+    return f"{exe} isn't installed. Try:  cmd install {pkg}"
+
+
+def _local_ip():
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return "<your-ip>"
+
+
 def _tier1(text, explain):
     ranked = model.predict(text)
     if explain:
         _err("tier 1:", ", ".join(f"{n} {p:.2f}" for n, p in ranked[:3]))
-    return ranked[0]
+    (top, p1), (second, p2) = ranked[0], ranked[1]
+    if top != "none" and second != "none" and p1 + p2 >= 0.9:
+        return top, max(p1, SURE)    # torn between two built-ins: still a built-in, not tldr
+    return top, p1
 
 
 def _ask_choice(options):
@@ -118,6 +185,23 @@ def _tier2(text, options, interactive):
     return cmd, note
 
 
+_VOCAB = {}
+
+
+def _unseen_words(intent, text, command):
+    """Content words the intent never saw in training and the command didn't use.
+
+    'list usb devices' -> list_disks never saw 'usb'... so maybe it's really lsusb.
+    """
+    if intent not in _VOCAB:
+        vocab = set()
+        for ph in INTENTS[intent][1]:
+            vocab |= set(lookup.tokens(re.sub(r"\{\w+\}", " ", ph)))
+        _VOCAB[intent] = vocab
+    used = set(lookup.tokens(command)) | set(re.findall(r"[\w.\-]+", command.lower()))
+    return [w for w in lookup.tokens(text) if w not in _VOCAB[intent] and w not in used and not w.isdigit()]
+
+
 def suggest(text, explain=False, interactive=False):
     """Return (level, command, reason, note, on_empty)."""
     intent, conf = _tier1(text, explain)
@@ -132,6 +216,17 @@ def suggest(text, explain=False, interactive=False):
     use_tier1 = intent != "none" and (conf >= SURE or (conf >= MIN_CONFIDENCE and not
                 (options and options[0][1] >= STRONG_COVERAGE)))
 
+    if use_tier1 and intent in INTENTS and intent != "mount_drive":
+        probe = INTENTS[intent][0](text)
+        unseen = [w for w in _unseen_words(intent, text, probe or "") if lookup.doc_freq(w) < 500]
+        if unseen:
+            if not options:
+                options = _tier2_options(text)
+            if explain:
+                _err(f"words tier 1 never trained on: {unseen}")
+            if options and options[0][1] >= STRONG_COVERAGE and any(
+                    u in options[0][2] or u in lookup.tokens(options[0][3] + " " + options[0][4]) for u in unseen):
+                use_tier1 = False             # tldr knows the word the built-in doesn't
     if use_tier1:
         if intent == "mount_drive":
             from .drives import mount_command
@@ -147,19 +242,15 @@ def suggest(text, explain=False, interactive=False):
             note = _missing_path_note(command)
             if intent == "find_file" and note.startswith("/mnt/"):
                 note = note.split(" Drives are")[0] + " Mount it first:  cmd mount drive " + command.split()[1][-1]
-        if intent == "open_app" and command.startswith("nohup "):
-            import shutil
-            exe = command.split()[1]
-            if not shutil.which(exe):
-                if "chrome" in exe:
-                    note = ("Chrome isn't installed, and Ubuntu's apt doesn't carry it. Get the .deb from "
-                            "google.com/chrome, or use Chromium:  cmd install chromium")
-                else:
-                    note = f"{exe} isn't installed. Try:  cmd install {exe}"
+        if intent not in ("install_pkg", "remove_pkg", "search_pkg", "app_version", "install_deb"):
+            note = note or _not_installed_note(command)
+        if intent == "share_folder":
+            note = (f"Open http://{_local_ip()}:8000 on your phone (same Wi-Fi). Anyone on this network "
+                    "can see these files while it runs; Ctrl+C stops it.")
         if not note and intent in FILE_INTENTS:
             note = _missing_file_note(text)
         on_empty = SEARCHES.get(intent, "")
-    elif options:
+    elif options and not (intent == "none" and conf >= 0.5 and options[0][1] < STRONG_COVERAGE):
         t2 = _tier2(text, options, interactive)
         if t2 == "cancel":
             return "unknown", "", "Cancelled.", "", ""
@@ -180,6 +271,7 @@ HELP = """cmd. - plain English in, Linux command out (offline)
 
 usage:
   cmd <what you want to do>      e.g.  cmd install firefox
+  cmd explain <command>          what a command does, in plain English (e.g. cmd explain tar -xzf a.tgz)
   cmd --explain <request>        show what each tier thinks, run nothing
   cmd --misses                   requests I couldn't handle (kept only on this machine)
   cmd --forget                   clear that list
@@ -216,6 +308,9 @@ def main(argv):
     if not text:
         _err("usage: cmd <what you want to do>")
         return 1
+    if _explain(text):
+        print(SEP.join(["info", "", "", "", ""]))
+        return 0
     result = suggest(text, explain, interactive=not explain)
     if explain:
         level, command, reason, note, _ = result

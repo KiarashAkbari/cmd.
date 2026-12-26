@@ -62,6 +62,12 @@ def _installed(name):
     return shutil.which(name) is not None
 
 
+def doc_freq(token):
+    """How many tldr examples use this word: low = specific (usb, pci), high = generic (new, user)."""
+    idx = _load()
+    return len(idx["post"].get(token, [])) if idx else 0
+
+
 def search(text, k=3):
     """Return [(score, coverage, name, description, command)] best first."""
     idx = _load()
@@ -132,3 +138,41 @@ def adapt(command, files=(), paths=(), urls=()):
 
 def has_placeholders(cmd):
     return bool(_PH.search(cmd))
+
+
+def explain(command):
+    """Plain-English description of a command: the tool's summary plus the closest examples."""
+    idx = _load()
+    if not idx:
+        return None
+    parts = command.split()
+    while parts and parts[0] in ("sudo", "nohup", "time", "env"):
+        parts = parts[1:]
+    if not parts:
+        return None
+    name = parts[0]
+    if len(parts) > 1 and f"{name}-{parts[1]}" in idx["pages"]:
+        name = f"{name}-{parts[1]}"           # git log -> git-log
+    summary = idx["pages"].get(name)
+    if summary is None:
+        return None
+    def features(c):
+        c = _OPT.sub(r"\1", c)
+        toks = re.findall(r"-{1,2}[\w-]+|[\w.]+", c)
+        feats = set(toks)
+        for i, tok in enumerate(toks):
+            if re.fullmatch(r"-[a-zA-Z]{2,}", tok) or (i == 1 and re.fullmatch(r"[a-zA-Z]{1,5}", tok)):
+                letters = tok.lstrip("-")
+                feats |= {"-" + ch for ch in letters}   # -xzf / xzf -> -x -z -f
+                if i == 1:
+                    feats.add("mode:" + letters[0])     # tar x..., tar c...: the first letter is the action
+        return feats
+
+    given = features(command)
+    examples = []
+    for n, desc, cmd in idx["entries"]:
+        if n == name:
+            common = given & features(cmd)
+            examples.append((len(common) + 2 * any(f.startswith("mode:") for f in common), desc, cmd))
+    examples.sort(key=lambda e: -e[0])
+    return name, summary, [(d, c) for _, d, c in examples[:3]]

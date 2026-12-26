@@ -62,7 +62,8 @@ def main():
         for t, c in tf.items():
             postings.setdefault(t, []).append([i, c])
     blob = {"v": 1, "source": URL, "license": "CC BY 4.0, tldr-pages team and contributors",
-            "entries": [[n, d, c] for n, d, c, _ in entries], "len": lengths, "post": postings}
+            "entries": [[n, d, c] for n, d, c, _ in entries], "len": lengths, "post": postings,
+            "pages": {n: sm for n, _, _, sm in entries}}
     with gzip.open(OUT, "wt", encoding="utf-8", compresslevel=9) as f:
         json.dump(blob, f, separators=(",", ":"))
     print(f"pages: {len(seen)}  examples: {len(entries)}  index: {os.path.getsize(OUT) / 1024:.0f} KB")

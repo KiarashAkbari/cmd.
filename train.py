@@ -39,6 +39,9 @@ FILL = {
     "name": "projects photos work backup test new_folder src".split(),
 }
 FILL["place"] = [p for p in FILL["place"] if p]
+from nlcmd.everyday import EXTRA_FILL  # noqa: E402
+FILL.update(EXTRA_FILL)
+FILL["name"] += ["HomeWifi", "Starbucks", "TP-Link_5G", "office"]
 PREFIX = ["", "", "", "please ", "can you ", "hey ", "how do i ", "i want to ", "could you ", "cmd "]
 SUFFIX = ["", "", "", " please", " for me", " now", "?"]
 

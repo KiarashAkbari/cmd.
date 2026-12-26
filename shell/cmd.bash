@@ -19,6 +19,8 @@ cmd() {
     [ -n "$note" ] && printf '\e[36m%s\e[0m\n' "$note"
 
     case "$level" in
+        info)
+            return 0 ;;
         unknown)
             echo "cmd: $reason"; return 2 ;;
         blocked)
