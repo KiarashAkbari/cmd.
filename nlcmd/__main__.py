@@ -26,6 +26,7 @@ STRONG_COVERAGE = 0.75   # a tier-2 match covering this much of the request beat
 SEP = "\x1f"
 
 SEARCHES = {"find_file": "Nothing found.", "find_text": "No matches.",
+            "recent_files": "No files in that time window.", "history_search": "Not in your history.",
             "check_port": "Nothing is using that port.", "search_pkg": "No packages found."}
 PATH_INTENTS = {"find_file", "find_text", "big_files", "folder_size", "list_files", "copy", "move"}
 FILE_INTENTS = {"diff_files", "show_file", "tail_file", "count_lines", "extract", "delete_file",
@@ -244,6 +245,9 @@ def suggest(text, explain=False, interactive=False):
                 note = note.split(" Drives are")[0] + " Mount it first:  cmd mount drive " + command.split()[1][-1]
         if intent not in ("install_pkg", "remove_pkg", "search_pkg", "app_version", "install_deb"):
             note = note or _not_installed_note(command)
+        if intent == "why_slow":
+            from .everyday import slow_hints
+            note = slow_hints()
         if intent == "share_folder":
             note = (f"Open http://{_local_ip()}:8000 on your phone (same Wi-Fi). Anyone on this network "
                     "can see these files while it runs; Ctrl+C stops it.")

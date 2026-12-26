@@ -183,7 +183,10 @@ INTENTS_EXTRA = {
         "make some room on my drive", "clean apt cache", "remove old packages", "i'm out of disk space",
         "clean my computer", "my hard drive is full", "running out of space", "low disk space warning",
         "storage is almost full", "no space left on device"]),
-    "why_slow": (_fixed("ps aux --sort=-%cpu | head -n 6; ps aux --sort=-%mem | head -n 6; free -h; df -h /"), [
+    "why_slow": (_fixed(
+        "ps -eo comm=,pcpu=,rss= | awk '{c[$1]+=$2; m[$1]+=$3} END {for (p in c) "
+        "printf \"%-18s %6.1f%% CPU %7.0f MB\\n\", p, c[p], m[p]/1024}' | sort -k2 -rn | head -n 8; "
+        "echo; free -h | head -n 3; df -h / | tail -n 1"), [
         "why is my computer slow", "my laptop is slow", "what is slowing down my pc", "system is lagging",
         "why is everything so slow", "computer is freezing", "pc is laggy", "check why it's slow"]),
     "fix_broken": (_fixed("sudo dpkg --configure -a && sudo apt --fix-broken install"), [
@@ -288,3 +291,28 @@ EXTRA_FILL = {
 PACKAGE_OF = {"brightnessctl": "brightnessctl", "gnome-screenshot": "gnome-screenshot", "sensors": "lm-sensors",
               "nmcli": "network-manager", "pactl": "pulseaudio-utils", "upower": "upower", "rfkill": "util-linux",
               "gio": "libglib2.0-bin", "curl": "curl", "lsof": "lsof", "fc": None}
+
+
+def slow_hints():
+    """Plain-English reasons, read live from /proc, e.g. 'Swap is 97% full: you're out of RAM.'"""
+    hints = []
+    try:
+        info = {}
+        for line in open("/proc/meminfo"):
+            k, v = line.split(":")
+            info[k] = int(v.split()[0])
+        avail = info["MemAvailable"] / info["MemTotal"]
+        swap = 1 - info["SwapFree"] / info["SwapTotal"] if info.get("SwapTotal") else 0
+        if avail < 0.15 or swap > 0.8:
+            hints.append(f"RAM is the problem: {avail:.0%} free, swap {swap:.0%} full. Close apps or browser tabs you don't need.")
+        load = float(open("/proc/loadavg").read().split()[0])
+        import os
+        if load > (os.cpu_count() or 1) * 1.5:
+            hints.append(f"The CPU is overloaded (load {load:.1f} on {os.cpu_count()} cores).")
+        st = os.statvfs("/")
+        free = st.f_bavail / st.f_blocks
+        if free < 0.1:
+            hints.append(f"Your disk is {1 - free:.0%} full. Try:  cmd free up space")
+    except (OSError, KeyError, ValueError, ZeroDivisionError):
+        pass
+    return " ".join(hints) or "Nothing obvious: RAM, CPU and disk look OK. The top apps are listed first."

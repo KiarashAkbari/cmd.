@@ -35,6 +35,8 @@ _nlcmd() {
             [[ -n "$reason" ]] && print -P "%F{yellow}Note:%f ${reason//\%/%%}" ;;
     esac
 
+    [ -z "$suggestion" ] && return 0   # nothing to run (e.g. explain, or a newer engine than this shell)
+
     # Editable line, prefilled. Enter runs it, Ctrl+C cancels.
     line="$suggestion"
     while :; do

@@ -5,7 +5,7 @@ from nlcmd.__main__ import suggest
 
 CASES = [
     ("my hard drive is almost full", "free_space", "sudo apt autoremove"),
-    ("why is my laptop so laggy", "why_slow", "ps aux --sort=-%cpu"),
+    ("why is my laptop so laggy", "why_slow", "ps -eo comm=,pcpu=,rss="),
     ("apt says broken packages", "fix_broken", "dpkg --configure -a"),
     ("could not get lock /var/lib/dpkg/lock-frontend", "apt_lock", "lsof"),
     ("internet not working", "restart_wifi", "NetworkManager"),
