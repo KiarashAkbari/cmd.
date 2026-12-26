@@ -5,26 +5,26 @@ set -euo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
 DEST="$HOME/.local/share/nlcmd"
 
-command -v python3 >/dev/null || { echo "python3 is required"; exit 1; }
+command -v python3 >/dev/null || { echo "cmd. needs python3:  sudo apt install python3"; exit 1; }
 
 mkdir -p "$DEST"
 rm -rf "$DEST/nlcmd" "$DEST/shell"
 cp -r "$SRC/nlcmd" "$SRC/shell" "$DEST/"
+find "$DEST" -name __pycache__ -prune -exec rm -rf {} +
 
-add_line() {  # rc-file  shell-script
+add_line() {  # rc-file  script
     local rc="$1" file="$DEST/shell/$2"
-    local line="[ -f \"$file\" ] && . \"$file\""
     touch "$rc"
-    sed -i '/nlcmd\/shell\/cmd\.\(bash\|zsh\)/d' "$rc"   # remove old line
-    echo "$line" >> "$rc"
-    echo "  added to $rc"
+    sed -i '/nlcmd\/shell\/cmd\.\(bash\|zsh\)/d' "$rc"
+    echo "[ -f \"$file\" ] && . \"$file\"" >> "$rc"
 }
 
-echo "Installed to $DEST"
-[ -f "$HOME/.bashrc" ] && add_line "$HOME/.bashrc" cmd.bash
+shells=()
+if [ -f "$HOME/.bashrc" ]; then add_line "$HOME/.bashrc" cmd.bash; shells+=(bash); fi
 if [ -f "$HOME/.zshrc" ] || [ "$(basename "${SHELL:-}")" = "zsh" ]; then
-    add_line "$HOME/.zshrc" cmd.zsh
+    add_line "$HOME/.zshrc" cmd.zsh; shells+=(zsh)
 fi
 
-echo
-echo "Now open a NEW terminal (or run: exec \$SHELL), then try:  cmd install firefox"
+version="$(PYTHONPATH="$DEST" python3 -c 'import nlcmd; print(nlcmd.__version__)')"
+echo "cmd. $version installed for: ${shells[*]:-none}"
+echo "Restart your shell to use it:  exec \$SHELL"

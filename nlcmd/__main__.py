@@ -143,7 +143,31 @@ def suggest(text, explain=False, interactive=False):
     return level, command, "; ".join(reasons), note, on_empty
 
 
+HELP = """cmd. - plain English in, Linux command out (offline)
+
+usage:
+  cmd <what you want to do>      e.g.  cmd install firefox
+  cmd --explain <request>        show what each tier thinks, run nothing
+  cmd --help | --version | --uninstall
+
+The command lands on an editable line: Enter runs it, Ctrl+C cancels.
+Dangerous commands need you to type 'yes'; blocked ones never run.
+Tip: quote requests with an apostrophe:  cmd "what's my ip"
+"""
+
+
 def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        sys.stderr.write(HELP)
+        return 1
+    if argv and argv[0] in ("-V", "--version"):
+        from . import __version__
+        _err(f"cmd. {__version__}")
+        return 1
+    if argv and argv[0] == "--check":          # used by the shell wrapper after you edit
+        level, reasons = safety.check(" ".join(argv[1:]))
+        print(SEP.join([level, "; ".join(reasons)]))
+        return 0
     explain = bool(argv) and argv[0] == "--explain"
     if explain:
         argv = argv[1:]
@@ -152,6 +176,12 @@ def main(argv):
         _err("usage: cmd <what you want to do>")
         return 1
     result = suggest(text, explain, interactive=not explain)
+    if explain:
+        level, command, reason, note, _ = result
+        _err(f"result: [{level}] {command or '(none)'}" + (f"  ({reason})" if reason else ""))
+        if note:
+            _err(f"note:   {note}")
+        return 1                                # wrapper prints nothing, runs nothing
     print(SEP.join(x.replace(SEP, " ").replace("\n", " ") for x in result))
     return 2 if result[0] == "unknown" else 0
 

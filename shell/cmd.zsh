@@ -1,31 +1,34 @@
-# cmd. for zsh: turn plain English into a Linux command you can review before running.
-# Sourced from ~/.zshrc by install.sh. Nothing runs until you press Enter.
+# cmd. for zsh: plain English in, Linux command out. Nothing runs until you press Enter.
+# Sourced from ~/.zshrc by install.sh.
 
 NLCMD_HOME="${NLCMD_HOME:-$HOME/.local/share/nlcmd}"
 
+_nlcmd_py() { PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@"; }
+
 _nlcmd() {
     emulate -L zsh
-    if (( $# == 0 )); then
-        echo "usage: cmd <what you want to do>   e.g.  cmd install firefox"
-        return 1
-    fi
+    case "$1" in
+        ""|-h|--help|-V|--version|--explain)
+            _nlcmd_py "${@:---help}"; return 0 ;;
+        --uninstall)
+            bash "$NLCMD_HOME/shell/uninstall.sh"; return ;;
+    esac
 
     local out level suggestion reason note on_empty line ok res st
-    out="$(PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@")"
+    out="$(_nlcmd_py "$@")"
     IFS=$'\x1f' read -r level suggestion reason note on_empty <<< "$out"
     [[ -n "$note" ]] && print -P "%F{cyan}${note//\%/%%}%f"
 
     case "$level" in
         unknown)
-            echo "cmd: $reason"
-            return 2 ;;
+            echo "cmd: $reason"; return 2 ;;
         blocked)
-            print -P "%B%F{red}Blocked:%f%b $suggestion"
+            print -P "%B%F{red}Blocked:%f%b ${suggestion//\%/%%}"
             echo "  reason: $reason"
-            echo "cmd will not run this. Type it yourself if you are sure."
+            echo "cmd. will not run this. Type it yourself if you are sure."
             return 3 ;;
         dangerous)
-            print -P "%B%F{red}Dangerous:%f%b $reason" ;;
+            print -P "%B%F{red}Dangerous:%f%b ${reason//\%/%%}" ;;
         caution)
             [[ -n "$reason" ]] && print -P "%F{yellow}Note:%f ${reason//\%/%%}" ;;
     esac
@@ -43,10 +46,9 @@ _nlcmd() {
     done
 
     # Re-check after editing: the user may have changed it.
-    out="$(PYTHONPATH="$NLCMD_HOME" python3 -c 'import sys; from nlcmd import safety; l,r=safety.check(sys.argv[1]); print(l+chr(31)+"; ".join(r))' "$line")"
-    IFS=$'\x1f' read -r level reason <<< "$out"
+    IFS=$'\x1f' read -r level reason <<< "$(_nlcmd_py --check "$line")"
     if [[ "$level" == blocked ]]; then
-        print -P "%B%F{red}Blocked after edit:%f%b $reason"; return 3
+        print -P "%B%F{red}Blocked after edit:%f%b ${reason//\%/%%}"; return 3
     fi
     if [[ "$level" == dangerous ]]; then
         read -r "ok?Type 'yes' to run this dangerous command: "

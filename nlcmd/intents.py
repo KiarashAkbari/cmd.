@@ -74,6 +74,11 @@ def _file_arg(cmd):
     return build
 
 
+def _diff(t):
+    f = S.files(t)
+    return f"diff -u {S.q(f[0])} {S.q(f[1])}" if len(f) >= 2 else None
+
+
 def _tail(t):
     f = S.files(t)
     if not f:
@@ -187,6 +192,16 @@ INTENTS = {
     "disk_usage": (_fixed("df -h"), [
         "how much disk space do i have", "show disk usage", "check free space", "disk space left",
         "how full is my disk", "storage left", "show free disk space", "how much space is left on my drive"]),
+    "list_disks": (_fixed("lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS"), [
+        "show disk partitions", "list my drives", "list disks", "what drives do i have",
+        "show partitions", "where is my usb drive mounted", "list block devices", "show all disks",
+        "which drives are connected", "where are my drives mounted"]),
+    "system_logs": (_fixed("journalctl -p warning -b --no-pager | tail -n 50"), [
+        "show system logs", "show recent errors", "system errors", "check the logs for errors",
+        "what went wrong on boot", "show warnings since boot", "view system log"]),
+    "diff_files": (_diff, [
+        "compare {file} and {file}", "diff {file} {file}", "difference between {file} and {file}",
+        "what changed between {file} and {file}", "show differences between {file} and {file}"]),
     "folder_size": (_folder_size, [
         "how big is {place}", "size of {place} folder", "how much space does {place} use",
         "folder size of {place}", "check the size of this folder", "how large is the {place} directory"]),

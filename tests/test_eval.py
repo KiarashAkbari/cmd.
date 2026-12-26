@@ -43,6 +43,9 @@ CASES = [
     ("which version of ubuntu is this", "lsb_release -a"),
     ("restart the computer", "sudo reboot"),
     ("turn off my laptop", "sudo shutdown now"),
+    ("what drives are plugged in", "lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS"),
+    ("show me errors in the system log", "journalctl -p warning -b --no-pager | tail -n 50"),
+    ("compare old.txt and new.txt", "diff -u old.txt new.txt"),
     ("what's the weather today", None),
     ("write me a song", None),
 ]

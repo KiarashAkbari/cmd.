@@ -10,8 +10,25 @@ $ sudo apt install firefox      <- editable, Enter runs, Ctrl+C cancels
 
 ## Install (Ubuntu, bash or zsh)
 ```
+git clone https://github.com/KiarashAkbari/cmd..git
+cd cmd.
 bash install.sh
-exec $SHELL        # or open a new terminal
+exec $SHELL
+```
+
+## Update
+```
+git pull
+bash install.sh
+exec $SHELL
+```
+
+## Use
+```
+cmd install firefox
+cmd --explain list usb devices    # see what it would do, run nothing
+cmd --help
+cmd --uninstall
 ```
 Tip: the shell reads `'` before cmd. does, so write `whats` / `where is`, or quote the request:
 `cmd "what's my ip"`.
@@ -28,7 +45,7 @@ Every command is checked before you see it and again after you edit it:
 - blocked (rm -rf /, mkfs, dd to a disk, curl | sh...): never run
 
 ## How it works
-1. **Tier 1, tiny model** (~625 KB): a pure-Python int8 classifier picks one of 38 built-in tasks
+1. **Tier 1, tiny model** (~625 KB): a pure-Python int8 classifier picks one of 41 built-in tasks
    and fills in files, folders and names. About 60 ms total per call.
 2. **Tier 2, offline tldr lookup** (~1.9 MB): for anything else, searches ~31,000 examples from
    tldr-pages and shows the 3 closest; you pick one. Tools already installed on your machine and
@@ -46,7 +63,7 @@ python3 train.py          # tier 1, ~30 s
 python3 build_tldr.py     # tier 2 index, downloads tldr-pages
 python3 -m unittest discover -s tests -t . -v
 ```
-See what each tier thinks: `python3 -m nlcmd --explain list usb devices`
+See what each tier thinks: `cmd --explain list usb devices`
 
 ## Status
 - [x] Step 1: shell wrapper (bash + zsh) + safety filter
