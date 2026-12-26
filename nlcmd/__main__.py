@@ -28,6 +28,8 @@ SEP = "\x1f"
 SEARCHES = {"find_file": "Nothing found.", "find_text": "No matches.",
             "check_port": "Nothing is using that port.", "search_pkg": "No packages found."}
 PATH_INTENTS = {"find_file", "find_text", "big_files", "folder_size", "list_files", "copy", "move"}
+FILE_INTENTS = {"diff_files", "show_file", "tail_file", "count_lines", "extract", "delete_file",
+                "make_executable", "copy", "move"}
 
 
 def _err(*a):
@@ -48,6 +50,16 @@ def _missing_path_note(command):
                     hint = " Drives are usually mounted under /media/$USER; run lsblk -o NAME,SIZE,MOUNTPOINT to see them."
                 return f"{p} doesn't exist on this machine.{hint}"
     return ""
+
+
+def _missing_file_note(text):
+    """Warn when a file the request names isn't here (relative to the current folder)."""
+    missing = [f for f in S.files(text) if not os.path.exists(os.path.expanduser(f))]
+    if not missing:
+        return ""
+    names = " and ".join(missing[:2])
+    return (f"{names} {'is' if len(missing) == 1 else 'are'} not in this folder "
+            f"({os.getcwd()}). Use the full path, or cd there first.")
 
 
 def _tier1(text, explain):
@@ -125,6 +137,8 @@ def suggest(text, explain=False, interactive=False):
                     "file, folder or name. Try being more specific.", "", "")
         if intent in PATH_INTENTS:
             note = _missing_path_note(command)
+        if not note and intent in FILE_INTENTS:
+            note = _missing_file_note(text)
         on_empty = SEARCHES.get(intent, "")
     elif options:
         t2 = _tier2(text, options, interactive)

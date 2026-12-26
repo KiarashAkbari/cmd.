@@ -192,11 +192,11 @@ INTENTS = {
     "disk_usage": (_fixed("df -h"), [
         "how much disk space do i have", "show disk usage", "check free space", "disk space left",
         "how full is my disk", "storage left", "show free disk space", "how much space is left on my drive"]),
-    "list_disks": (_fixed("lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINTS"), [
+    "list_disks": (_fixed("lsblk -e7 -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS"), [
         "show disk partitions", "list my drives", "list disks", "what drives do i have",
         "show partitions", "where is my usb drive mounted", "list block devices", "show all disks",
         "which drives are connected", "where are my drives mounted"]),
-    "system_logs": (_fixed("journalctl -p warning -b --no-pager | tail -n 50"), [
+    "system_logs": (_fixed("journalctl -p err -b --no-pager | tail -n 50"), [
         "show system logs", "show recent errors", "system errors", "check the logs for errors",
         "what went wrong on boot", "show warnings since boot", "view system log"]),
     "diff_files": (_diff, [
