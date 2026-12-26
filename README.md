@@ -8,10 +8,13 @@ Note: runs as root; installs or upgrades software
 $ sudo apt install firefox      <- editable, Enter runs, Ctrl+C cancels
 ```
 
-## Install (Ubuntu)
+## Install (Ubuntu, bash or zsh)
 ```
-bash install.sh && source ~/.bashrc
+bash install.sh
+exec $SHELL        # or open a new terminal
 ```
+Tip: the shell reads `'` before cmd. does, so write `whats` / `where is`, or quote the request:
+`cmd "what's my ip"`.
 
 ## Test
 ```
