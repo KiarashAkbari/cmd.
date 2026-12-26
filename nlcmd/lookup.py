@@ -85,6 +85,8 @@ def search(text, k=3):
     ranked = []
     for d in sorted(scores, key=lambda d: -scores[d])[:60]:
         name, desc, cmd = idx["entries"][d]
+        if cmd.startswith("tldr ") or desc.lower().startswith("view documentation"):
+            continue                      # alias pages that only point to other docs
         s = scores[d]
         cov = hits[d] / len(q)
         s *= 0.4 + cov                    # prefer matches covering more of the request

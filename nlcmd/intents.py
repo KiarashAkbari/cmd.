@@ -84,6 +84,38 @@ def _unmount(t):
     return unmount_command(t)
 
 
+_APP_ALIASES = {
+    "chrome": ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"],
+    "google chrome": ["google-chrome", "google-chrome-stable"], "chromium": ["chromium", "chromium-browser"],
+    "vscode": ["code"], "vs code": ["code"], "visual studio code": ["code"], "code": ["code"],
+    "files": ["nautilus"], "file manager": ["nautilus"], "terminal": ["gnome-terminal", "kgx"],
+    "settings": ["gnome-control-center"], "calculator": ["gnome-calculator"],
+    "text editor": ["gnome-text-editor", "gedit"], "browser": ["xdg-open https://"],
+    "spotify": ["spotify"], "telegram": ["telegram-desktop", "Telegram"], "discord": ["discord"],
+}
+
+
+def _open(t):
+    import shutil
+    u = S.url(t)
+    if u:
+        return f"xdg-open {S.q(u)}"
+    f = S.files(t)
+    if f:
+        return f"xdg-open {S.q(f[0])}"
+    w = S.words_after(t, "open|launch|start|run|fire up")
+    if not w:
+        return None
+    phrase = " ".join(w[:3])
+    cands = _APP_ALIASES.get(phrase) or _APP_ALIASES.get(w[0]) or [w[0]]
+    if cands[0].startswith("xdg-open"):
+        return cands[0]
+    exe = next((c for c in cands if shutil.which(c)), cands[0])
+    if not __import__("re").fullmatch(r"[\w.+\-]+", exe):
+        return None
+    return f"nohup {exe} >/dev/null 2>&1 &"
+
+
 def _diff(t):
     f = S.files(t)
     return f"diff -u {S.q(f[0])} {S.q(f[1])}" if len(f) >= 2 else None
@@ -202,6 +234,10 @@ INTENTS = {
     "disk_usage": (_fixed("df -h"), [
         "how much disk space do i have", "show disk usage", "check free space", "disk space left",
         "how full is my disk", "storage left", "show free disk space", "how much space is left on my drive"]),
+    "open_app": (_open, [
+        "open {proc}", "launch {proc}", "open chrome", "start firefox", "open vscode", "run {proc}",
+        "open the file manager", "open {file}", "open {url}", "launch the terminal", "fire up {proc}",
+        "open settings", "open the calculator"]),
     "list_disks": (_fixed("lsblk -e7 -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS"), [
         "show disk partitions", "list my drives", "list disks", "what drives do i have",
         "show partitions", "where is my usb drive mounted", "list block devices", "show all disks",

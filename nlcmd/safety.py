@@ -48,7 +48,7 @@ _CAUTION = [
     (r"\b(mv|cp)\b", "moves or copies files"),
     (r"\b(chmod|chown)\b", "changes permissions"),
     (r"\bsystemctl\s+(start|restart|enable)\b", "starts a service"),
-    (r"(^|[^2])>\s*\S", "writes to a file"),
+    (r"(^|[^2&])>\s*(?!/dev/null)[^\s&]", "writes to a file"),
 ]
 
 

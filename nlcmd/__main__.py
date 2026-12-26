@@ -147,6 +147,15 @@ def suggest(text, explain=False, interactive=False):
             note = _missing_path_note(command)
             if intent == "find_file" and note.startswith("/mnt/"):
                 note = note.split(" Drives are")[0] + " Mount it first:  cmd mount drive " + command.split()[1][-1]
+        if intent == "open_app" and command.startswith("nohup "):
+            import shutil
+            exe = command.split()[1]
+            if not shutil.which(exe):
+                if "chrome" in exe:
+                    note = ("Chrome isn't installed, and Ubuntu's apt doesn't carry it. Get the .deb from "
+                            "google.com/chrome, or use Chromium:  cmd install chromium")
+                else:
+                    note = f"{exe} isn't installed. Try:  cmd install {exe}"
         if not note and intent in FILE_INTENTS:
             note = _missing_file_note(text)
         on_empty = SEARCHES.get(intent, "")

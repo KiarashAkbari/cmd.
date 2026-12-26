@@ -46,6 +46,8 @@ CASES = [
     ("what drives are plugged in", "lsblk -e7 -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINTS"),
     ("show me errors in the system log", "journalctl -p err -b --no-pager | tail -n 50"),
     ("compare old.txt and new.txt", "diff -u old.txt new.txt"),
+    ("open https://example.com", "xdg-open https://example.com"),
+    ("open report.pdf", "xdg-open report.pdf"),
     ("what's the weather today", None),
     ("write me a song", None),
 ]

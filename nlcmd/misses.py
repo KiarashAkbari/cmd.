@@ -58,7 +58,7 @@ def report():
             extra = f"  ->  {r[4]}" if kind == "edited" else (f"  ->  {r[3]}" if kind == "tldr" else "")
             out.append(f"  {n:3d}x  {r[2]}{extra}")
         out.append("")
-    out.append("Send this list to your developer to turn common ones into built-ins.")
+    out.append("Common ones can become built-ins: add them to nlcmd/intents.py and run train.py.")
     return "\n".join(out)
 
 
