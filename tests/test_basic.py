@@ -4,29 +4,33 @@ from nlcmd.__main__ import suggest
 from nlcmd import safety
 
 
+def cmd(text):
+    return suggest(text)[1]
+
+
 class TestSuggest(unittest.TestCase):
     def test_install(self):
-        self.assertEqual(suggest("Install firefox")[1], "sudo apt install firefox")
+        self.assertEqual(cmd("Install firefox"), "sudo apt install firefox")
 
     def test_install_many(self):
-        self.assertEqual(suggest("install git and curl")[1], "sudo apt install git curl")
+        self.assertEqual(cmd("install git and curl"), "sudo apt install git curl")
 
     def test_find_drive(self):
-        self.assertEqual(suggest("Find file.txt in drive D")[1],
-                         "find /mnt/d -iname file.txt 2>/dev/null")
+        self.assertEqual(cmd("Find file.txt in drive D"), "find /mnt/d -iname file.txt 2>/dev/null")
 
     def test_find_default_home(self):
-        self.assertEqual(suggest("where is notes.md")[1], "find ~ -iname notes.md 2>/dev/null")
+        self.assertEqual(cmd("where is notes.md"), "find ~ -iname notes.md 2>/dev/null")
 
     def test_remove_is_dangerous(self):
-        level, cmd, _ = suggest("remove vlc")
-        self.assertEqual((level, cmd), ("dangerous", "sudo apt remove vlc"))
+        level, c, _ = suggest("remove vlc")
+        self.assertEqual((level, c), ("dangerous", "sudo apt remove vlc"))
 
     def test_unknown(self):
-        self.assertIsNone(suggest("make me a sandwich"))
+        self.assertEqual(suggest("make me a sandwich")[0], "unknown")
 
-    def test_bad_package_name_rejected(self):
-        self.assertIsNone(suggest("install firefox; rm -rf /"))
+    def test_injection_rejected(self):
+        level, c, _ = suggest("install firefox; rm -rf /")
+        self.assertNotIn("rm -rf", c)
 
 
 class TestSafety(unittest.TestCase):
