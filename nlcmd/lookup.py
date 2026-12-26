@@ -94,6 +94,8 @@ def search(text, k=3):
             s *= 1.6
         if _installed(name.split("-")[0]):
             s *= 1.4                      # already on this machine
+        cmd_words = set(re.findall(r"[a-z0-9]+", cmd.lower()))
+        s *= 1 + 0.25 * len(words & cmd_words - _STOP)   # "gif" appears in the command itself
         if re.match(r"(display|show) (the )?(help|version)", desc.lower()):
             s *= 0.3
         ranked.append((s, cov, name, desc, cmd))

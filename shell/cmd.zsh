@@ -27,13 +27,20 @@ _nlcmd() {
         dangerous)
             print -P "%B%F{red}Dangerous:%f%b $reason" ;;
         caution)
-            print -P "%F{yellow}Note:%f $reason" ;;
+            [[ -n "$reason" ]] && print -P "%F{yellow}Note:%f ${reason//\%/%%}" ;;
     esac
 
     # Editable line, prefilled. Enter runs it, Ctrl+C cancels.
     line="$suggestion"
-    vared -p '$ ' line || { echo; return 130; }
-    [[ -z "$line" ]] && return 0
+    while :; do
+        vared -p '$ ' line || { echo; return 130; }
+        [[ -z "$line" ]] && return 0
+        if [[ "$line" == *"{{"*"}}"* ]]; then
+            print -P "%F{yellow}Fill in the {{...}} parts first (Ctrl+C to cancel).%f"
+        else
+            break
+        fi
+    done
 
     # Re-check after editing: the user may have changed it.
     out="$(PYTHONPATH="$NLCMD_HOME" python3 -c 'import sys; from nlcmd import safety; l,r=safety.check(sys.argv[1]); print(l+chr(31)+"; ".join(r))' "$line")"

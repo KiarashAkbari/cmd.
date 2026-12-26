@@ -87,7 +87,11 @@ def _tier2_options(text):
 
 
 def _tier2(text, options, interactive):
-    pick = _ask_choice(options) if interactive and len(options) > 1 else options[0]
+    clear_winner = len(options) == 1 or options[0][0] >= 1.8 * options[1][0]
+    if clear_winner or not interactive:
+        pick = options[0]
+    else:
+        pick = _ask_choice(options)
     if pick is None:
         return "cancel"
     files = S.files(text)
@@ -132,8 +136,10 @@ def suggest(text, explain=False, interactive=False):
     if not command:
         return "unknown", "", "I'm not sure how to do that yet.", "", ""
     level, reasons = safety.check(command)
-    if level == "safe" and lookup.has_placeholders(command):
-        level = "caution"
+    if lookup.has_placeholders(command):
+        reasons.append("has {{...}} blanks to fill in")
+        if level == "safe":
+            level = "caution"
     return level, command, "; ".join(reasons), note, on_empty
 
 

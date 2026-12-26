@@ -53,7 +53,8 @@ def main():
     # postings: token -> [entry ids]; doc tokens = name + description (+ page summary, weaker)
     postings, lengths = {}, []
     for i, (name, desc, cmd, summary) in enumerate(entries):
-        toks = tokens(name.replace("-", " ")) + [name] + tokens(desc) * 2 + tokens(summary)
+        cmd_toks = [e.lower() for e in re.findall(r"\.([A-Za-z0-9]{2,5})\b", cmd)]  # file types: gif, mp4, pdf
+        toks = tokens(name.replace("-", " ")) + [name] + tokens(desc) * 2 + tokens(summary) + cmd_toks
         lengths.append(len(toks))
         tf = {}
         for t in toks:

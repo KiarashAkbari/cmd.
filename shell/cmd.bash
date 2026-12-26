@@ -25,12 +25,19 @@ cmd() {
         dangerous)
             printf '\e[1;31mDangerous:\e[0m %s\n' "$reason" ;;
         caution)
-            printf '\e[33mNote:\e[0m %s\n' "$reason" ;;
+            [ -n "$reason" ] && printf '\e[33mNote:\e[0m %s\n' "$reason" ;;
     esac
 
     # Put the command on an editable line. Enter runs it, Ctrl+C cancels.
-    read -r -e -p "$ " -i "$suggestion" line || { echo; return 130; }
-    [ -z "$line" ] && return 0
+    line="$suggestion"
+    while :; do
+        read -r -e -p "$ " -i "$line" line || { echo; return 130; }
+        [ -z "$line" ] && return 0
+        case "$line" in
+            *"{{"*"}}"*) printf '\e[33mFill in the {{...}} parts first (Ctrl+C to cancel).\e[0m\n' ;;
+            *) break ;;
+        esac
+    done
 
     # Re-check after editing: the user may have changed it.
     out="$(PYTHONPATH="$NLCMD_HOME" python3 -c 'import sys; from nlcmd import safety; l,r=safety.check(sys.argv[1]); print(l+chr(31)+"; ".join(r))' "$line")"
