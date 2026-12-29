@@ -61,7 +61,8 @@ def _volume(t):
     if re.search(r"\b(mute|silence|quiet)\b", low):
         return "pactl set-sink-mute @DEFAULT_SINK@ toggle"
     n = S.number(t)
-    if n and re.search(r"\b(to|at|set)\b", low):
+    if n and (re.search(r"\b(to|at|set)\b", low) or not re.search(
+            r"\b(up|down|by|more|less|lower|raise|increase|decrease|reduce|louder|quieter)\b", low)):
         return f"pactl set-sink-volume @DEFAULT_SINK@ {min(int(n), 150)}%"
     step = f"{n or 10}%"
     if re.search(r"\b(down|lower|decrease|reduce|less|quieter)\b", low):
@@ -72,7 +73,8 @@ def _volume(t):
 def _brightness(t):
     low = t.lower()
     n = S.number(t)
-    if n and re.search(r"\b(to|at|set)\b", low):
+    if n and (re.search(r"\b(to|at|set)\b", low) or not re.search(
+            r"\b(up|down|by|more|less|lower|raise|increase|decrease|reduce|brighter|dimmer|dim)\b", low)):
         return f"brightnessctl set {min(int(n), 100)}%"
     step = f"{n or 10}%"
     if re.search(r"\b(down|lower|decrease|reduce|dim\w*|dark\w*|less)\b", low):
@@ -95,8 +97,12 @@ def _temperature(t):
 
 def _site_down(t):
     h = S.url(t) or S.host(t)
-    if not h:
-        return None
+    if not h:   # 'is google down' -> google.com
+        m = re.search(r"\b(?:is|open|reach|load|check(?: if)?)\s+([a-z0-9][a-z0-9\-]{1,30})\s+"
+                      r"(?:down|up|working|online|offline|broken|dead)\b", t.lower())
+        if not m or m.group(1) in ("it", "the", "my", "this", "internet", "wifi", "site", "website", "server"):
+            return None
+        h = m.group(1) + ".com"
     u = h if h.startswith("http") else f"https://{h}"
     return f"curl -sS -o /dev/null -m 10 -w '%{{http_code}} in %{{time_total}}s\\n' {S.q(u)}"
 
@@ -219,10 +225,12 @@ INTENTS_EXTRA = {
         "bluetooth on", "bluetooth off", "switch bluetooth off"]),
     "volume": (_volume, [
         "volume up", "volume down", "turn up the volume", "make it louder", "make it quieter",
-        "mute", "unmute", "mute the sound", "set volume to {num}", "lower the volume", "louder"]),
+        "mute", "unmute", "mute the sound", "set volume to {num}", "lower the volume", "louder",
+        "volume {num}", "volume {num} percent", "sound {num}%"]),
     "brightness": (_brightness, [
         "brightness up", "brightness down", "make the screen brighter", "dim the screen",
-        "set brightness to {num}", "lower screen brightness", "screen too bright", "screen too dark"]),
+        "set brightness to {num}", "lower screen brightness", "screen too bright", "screen too dark",
+        "brightness {num}", "brightness {num} percent", "screen brightness {num}%"]),
     "screenshot": (_screenshot, [
         "take a screenshot", "screenshot", "capture the screen", "screenshot of an area",
         "take a screenshot of this window", "save a screenshot", "print screen"]),
@@ -240,7 +248,9 @@ INTENTS_EXTRA = {
         "what ip do websites see"]),
     "site_down": (_site_down, [
         "is {host} down", "is {host} working", "check if {host} is up", "is the site {host} online",
-        "why can't i open {host}", "test {url}"]),
+        "why can't i open {host}", "test {url}", "is google down", "is youtube down", "is github working",
+        "is instagram down for everyone", "is twitter down right now", "is chatgpt down", "is reddit up",
+        "is gmail working", "is discord down"]),
     "recent_files": (_recent, [
         "what did i download today", "recent downloads", "files i downloaded this week",
         "show recently changed files", "what files changed in the last hour", "newest files in {place}",

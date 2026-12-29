@@ -11,7 +11,7 @@ PLACES = {
     "downloads": "~/Downloads", "download": "~/Downloads", "my downloads": "~/Downloads",
     "documents": "~/Documents", "my documents": "~/Documents", "docs": "~/Documents",
     "desktop": "~/Desktop", "my desktop": "~/Desktop",
-    "pictures": "~/Pictures", "music": "~/Music", "videos": "~/Videos",
+    "pictures": "~/Pictures", "photos": "~/Pictures", "music": "~/Music", "videos": "~/Videos",
     "here": ".", "this folder": ".", "current folder": ".", "this directory": ".",
     "current directory": ".", "this dir": ".",
     "everywhere": "/", "whole system": "/", "entire system": "/", "root": "/", "the system": "/",

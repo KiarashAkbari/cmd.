@@ -25,6 +25,7 @@ exec $SHELL
 
 ## Use
 ```
+cmd help                          # or: cmd what can you do
 cmd install firefox
 cmd mount drive D                 # attach your Windows D: drive (read-only)
 cmd explain tar -xzf a.tgz        # what a command does, in plain English
@@ -34,6 +35,23 @@ cmd --misses                      # what it couldn't handle, kept only on your m
 cmd --help
 cmd --uninstall
 ```
+## Save commands you like
+```
+cmd whats my ip                   # run something
+cmd save                          # saved as 'ip' (named from your words)
+cmd save as myip                  # or pick the name; works for commands you typed yourself too
+cmd ip                            # run it again (still lands on the editable line)
+cmd saved                         # list them
+cmd unsave ip                     # remove;  cmd rename <old> <new>  to rename
+```
+Asking the same words again also gives your saved version. Saved commands stay on your machine
+(`~/.local/state/nlcmd/saved.tsv`) and still go through the safety check.
+
+## On the editable line (ideas from fish)
+- grey suggestion from your saved commands and history: Right arrow takes it (zsh)
+- command name turns green if it exists, red if not; `{{...}}` blanks are highlighted (zsh)
+- Up/Down browse history, Tab completes `cmd` words, saved names and files (zsh with descriptions, bash too)
+
 Tip: the shell reads `'` before cmd. does, so write `whats` / `where is`, or quote the request:
 `cmd "what's my ip"`.
 

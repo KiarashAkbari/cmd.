@@ -15,7 +15,7 @@ import re
 import shlex
 import sys
 
-from . import lookup, misses, model, safety
+from . import lookup, misses, model, safety, saved
 from . import slots as S
 from .intents import INTENTS
 
@@ -205,6 +205,10 @@ def _unseen_words(intent, text, command):
 
 def suggest(text, explain=False, interactive=False):
     """Return (level, command, reason, note, on_empty)."""
+    hit = saved.match(text)
+    if hit:
+        level, reasons = safety.check(hit[1])
+        return level, hit[1], "; ".join(reasons), f"Your saved command '{hit[0]}'", ""
     intent, conf = _tier1(text, explain)
     command, note, on_empty = None, "", ""
 
@@ -271,25 +275,90 @@ def suggest(text, explain=False, interactive=False):
     return level, command, "; ".join(reasons), note, on_empty
 
 
-HELP = """cmd. - plain English in, Linux command out (offline)
+HELP_TOP = """cmd. - plain English in, Linux command out. Works offline; nothing runs until you press Enter.
 
-usage:
-  cmd <what you want to do>      e.g.  cmd install firefox
-  cmd explain <command>          what a command does, in plain English (e.g. cmd explain tar -xzf a.tgz)
-  cmd --explain <request>        show what each tier thinks, run nothing
-  cmd --misses                   requests I couldn't handle (kept only on this machine)
-  cmd --forget                   clear that list
-  cmd --help | --version | --uninstall
+Things you can ask (just type them after cmd):
+  Apps        install firefox, remove vlc, update everything, open vscode, what version of python
+  Files       find notes.txt, find "todo" in my code, biggest files in downloads, zip my photos folder
+  Disk        how much space is left, free up space, what's using my disk
+  Speed       my laptop is slow, what's using my cpu, kill chrome
+  Network     whats my ip, is google down, is port 8080 open, download https://...
+  Wi-Fi       show wifi networks, show wifi password, restart wifi, turn bluetooth off
+  Drives      mount drive D, unmount drive D, list my disks
+  Sound etc.  volume 50, brightness 70, take a screenshot, battery status, no sound
+  System      system logs, fix broken packages, shut down in 30 minutes, change my password
+  Anything else: I search ~31,000 examples from tldr-pages and let you pick.
 
-The command lands on an editable line: Enter runs it, Ctrl+C cancels.
-Dangerous commands need you to type 'yes'; blocked ones never run.
+Handy:
+  cmd explain <command>      what a command does, in plain English
+  cmd save [name]            save the last command you ran
+  cmd saved                  list your saved commands; run one with  cmd <name>
+  cmd unsave <name>          remove one  (cmd rename <old> <new> to rename)
+  cmd --explain <request>    show what I'd do and why, run nothing
+  cmd --misses               what I couldn't handle (kept only on this machine; cmd --forget clears it)
+  cmd --version | --uninstall
+
+On the editable line: Enter runs, Ctrl+C cancels, Up/Down browse history, Tab completes,
+Right arrow takes the grey suggestion (zsh). Dangerous commands need 'yes'; blocked ones never run.
 Tip: quote requests with an apostrophe:  cmd "what's my ip"
 """
 
 
+def help_text():
+    rows = saved.load()
+    if not rows:
+        return HELP_TOP
+    names = ", ".join(r[0] for r in rows[:12]) + (" ..." if len(rows) > 12 else "")
+    return HELP_TOP + f"\nYour saved commands: {names}\n"
+
+
+HELP = HELP_TOP
+
+_HELP_RE = re.compile(
+    r"^(?:\?+|help|halp|usage|examples?|features|commands|"
+    r"(?:show |give )?(?:me )?(?:some )?(?:help|examples|usage)(?: me)?|"
+    r"how (?:do|can|should) i (?:use|work) (?:this|you|it|cmd\.?)(?: tool)?|"
+    r"how does (?:this|it|cmd\.?) work|"
+    r"what (?:can|could|do|does|will|should) (?:you|u|i|cmd\.?|this|it)(?: tool)? (?:do|ask|type)(?: for me)?|"
+    r"what are you|who are you|what is (?:this|cmd\.?)|what can i (?:ask|do|type)(?: you| here)?|"
+    r"what do you know|list (?:your |all )?(?:features|commands|tasks|skills))[\s?!.]*$", re.I)
+_SAVE_RE = re.compile(r"^(?:save|keep|fav|favorite|favourite|bookmark)(?: (?:this|it|that|last|last one|the last one))?"
+                      r"(?: (?:as|named|called))?(?: ([\w.\-]+))?$", re.I)
+_SAVED_RE = re.compile(r"^(?:saved|my saved|list saved|show saved|(?:show |list )?(?:my )?saved commands|"
+                       r"favorites|favourites|favs|bookmarks|my commands)[\s?]*$", re.I)
+_UNSAVE_RE = re.compile(r"^(?:unsave|delete saved|remove saved|unfav|unbookmark) ([\w.\-]+)$", re.I)
+_RENAME_RE = re.compile(r"^rename ([\w.\-]+) (?:to |as )?([\w.\-]+)$", re.I)
+
+
+def _info(message):
+    _err(message)
+    print(SEP.join(["info", "", "", "", ""]))
+    return 0
+
+
+def _control(text, history_line=None):
+    """help / save / saved / unsave / rename. Returns an exit code, or None if not one of these."""
+    t = text.strip()
+    if _HELP_RE.match(t):
+        return _info(help_text().rstrip("\n"))
+    m = _SAVE_RE.match(t)
+    if m:
+        command = history_line if history_line is not None else saved.last()[1]
+        return _info(saved.save(m.group(1), command))
+    if _SAVED_RE.match(t):
+        return _info(saved.listing())
+    m = _UNSAVE_RE.match(t)
+    if m:
+        return _info(saved.unsave(m.group(1)))
+    m = _RENAME_RE.match(t)
+    if m and any(r[0] == m.group(1).lower() for r in saved.load()):
+        return _info(saved.rename(m.group(1).lower(), m.group(2)))
+    return None
+
+
 def main(argv):
-    if argv and argv[0] in ("-h", "--help"):
-        sys.stderr.write(HELP)
+    if not argv or argv[0] in ("-h", "--help"):
+        sys.stderr.write(help_text())
         return 1
     if argv and argv[0] in ("-V", "--version"):
         from . import __version__
@@ -305,6 +374,9 @@ def main(argv):
         level, reasons = safety.check(" ".join(argv[1:]))
         print(SEP.join([level, "; ".join(reasons)]))
         return 0
+    history_line = None
+    if argv and argv[0] == "--save":             # wrapper: --save <last shell command> <request words...>
+        history_line, argv = (argv[1] if len(argv) > 1 else ""), argv[2:]
     explain = bool(argv) and argv[0] == "--explain"
     if explain:
         argv = argv[1:]
@@ -312,6 +384,10 @@ def main(argv):
     if not text:
         _err("usage: cmd <what you want to do>")
         return 1
+    if not explain:
+        code = _control(text, history_line)
+        if code is not None:
+            return code
     if _explain(text):
         print(SEP.join(["info", "", "", "", ""]))
         return 0

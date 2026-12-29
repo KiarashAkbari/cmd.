@@ -3,7 +3,19 @@
 
 NLCMD_HOME="${NLCMD_HOME:-$HOME/.local/share/nlcmd}"
 
+_NLCMD_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/nlcmd"
+
 _nlcmd_py() { PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@"; }
+
+# The last command you ran in this shell that isn't a cmd call (for "cmd save").
+_nlcmd_last_run() {
+    local l
+    while IFS= read -r l; do
+        l="${l#"${l%%[![:space:]]*}"}"
+        case "$l" in ""|cmd|"cmd "*|_nlcmd*) continue ;; esac
+        printf '%s\n' "$l"; return
+    done < <(fc -ln -20 -1 2>/dev/null | tac)
+}
 
 cmd() {
     case "$1" in
@@ -14,7 +26,10 @@ cmd() {
     esac
 
     local out level suggestion reason note on_empty line ok res st
-    out="$(_nlcmd_py "$@")"
+    case "$1" in
+        save|keep|fav|favorite|favourite|bookmark) out="$(_nlcmd_py --save "$(_nlcmd_last_run)" "$@")" ;;
+        *) out="$(_nlcmd_py "$@")" ;;
+    esac
     IFS=$'\x1f' read -r level suggestion reason note on_empty <<< "$out"
     [ -n "$note" ] && printf '\e[36m%s\e[0m\n' "$note"
 
@@ -22,7 +37,9 @@ cmd() {
         info)
             return 0 ;;
         unknown)
-            echo "cmd: $reason"; return 2 ;;
+            echo "cmd: $reason"
+            echo "     (cmd help shows what I can do)"
+            return 2 ;;
         blocked)
             printf '\e[1;31mBlocked:\e[0m %s\n  reason: %s\n' "$suggestion" "$reason"
             echo "cmd. will not run this. Type it yourself if you are sure."
@@ -60,6 +77,7 @@ cmd() {
     fi
 
     history -s "$line"   # so Up-arrow finds the real command
+    mkdir -p "$_NLCMD_STATE" 2>/dev/null && printf '%s\t%s\n' "${*//$'\t'/ }" "$line" > "$_NLCMD_STATE/last.tsv"
     if [ -n "$on_empty" ] && [ "$line" = "$suggestion" ]; then
         res="$(eval "$line")"; st=$?
         if [ -n "$res" ]; then printf '%s\n' "$res"; else echo "$on_empty"; fi
@@ -67,3 +85,17 @@ cmd() {
     fi
     eval "$line"
 }
+
+# Tab completion: cmd's own words and your saved commands.
+_nlcmd_complete_bash() {
+    local cur="${COMP_WORDS[COMP_CWORD]}" names
+    names="$(awk -F'\t' 'NF>=3{print $1}' "$_NLCMD_STATE/saved.tsv" 2>/dev/null)"
+    if [ "$COMP_CWORD" -eq 1 ]; then
+        COMPREPLY=( $(compgen -W "help save saved unsave rename explain install remove find open mount show kill --explain --misses --version --uninstall $names" -- "$cur") )
+    elif [ "$COMP_CWORD" -eq 2 ] && { [ "${COMP_WORDS[1]}" = unsave ] || [ "${COMP_WORDS[1]}" = rename ]; }; then
+        COMPREPLY=( $(compgen -W "$names" -- "$cur") )
+    else
+        COMPREPLY=( $(compgen -f -- "$cur") )
+    fi
+}
+complete -F _nlcmd_complete_bash cmd 2>/dev/null

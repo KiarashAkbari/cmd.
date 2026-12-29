@@ -230,7 +230,8 @@ INTENTS = {
     "big_files": (_big_files, [
         "find big files", "what is taking up space", "show largest files in {place}",
         "which files are using the most space", "find large files", "biggest files in {place}",
-        "what's eating my disk space"]),
+        "what's eating my disk space", "what's using my disk", "what is filling up my disk",
+        "what's using all my storage", "what takes the most space"]),
     "disk_usage": (_fixed("df -h"), [
         "how much disk space do i have", "show disk usage", "check free space", "disk space left",
         "how full is my disk", "storage left", "show free disk space", "how much space is left on my drive"]),
@@ -285,7 +286,8 @@ INTENTS = {
         "open the archive {archive}", "extract files from {archive}", "untar {archive}"]),
     "compress": (_compress, [
         "compress {place}", "zip {place}", "make an archive of {place}", "compress {file}",
-        "create a tar of {place}", "pack {place} into an archive", "archive the {place} folder"]),
+        "create a tar of {place}", "pack {place} into an archive", "archive the {place} folder",
+        "zip my {place} folder", "compress my {place} folder", "zip up my {place}", "make a zip of my {place}"]),
     "copy": (_copy, [
         "copy {file} to {place}", "copy the file {file} into {place}", "duplicate {file} to {place}",
         "cp {file} to {place}", "copy folder {name} to {place}"]),
