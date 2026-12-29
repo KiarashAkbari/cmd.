@@ -58,20 +58,35 @@ _nlcmd_accept_ghost() {   # Right arrow / End: take the grey suggestion, else mo
     fi
 }
 zle -N _nlcmd_accept_ghost
-autoload -Uz add-zle-hook-widget 2>/dev/null && add-zle-hook-widget line-pre-redraw _nlcmd_redraw 2>/dev/null
+autoload -Uz add-zle-hook-widget 2>/dev/null
 
-_nlcmd_edit() {   # vared with suggestions; keys are borrowed only while editing
-    local raw hist
+# If you already use zsh-autosuggestions / zsh-syntax-highlighting (or similar), they do this
+# job on the editable line too, so cmd. stays out of their way and adds nothing to zle.
+_nlcmd_own_ui() {
+    [[ -n "$NLCMD_NO_UI" ]] && return 1
+    (( $+functions[_zsh_highlight] || $+functions[_zsh_autosuggest_start] \
+       || $+functions[_zsh_autosuggest_bind_widgets] || $+functions[_zsh_highlight_bind_widgets] \
+       || $+functions[fast-highlight-process] || $+functions[_zsh_autocomplete__main] )) && return 1
+    (( $+functions[add-zle-hook-widget] )) || return 1
+    return 0
+}
+
+_nlcmd_edit() {   # vared; grey suggestions + colors only while this line is being edited
+    if ! _nlcmd_own_ui; then
+        vared -h -p '$ ' line; return
+    fi
+    local raw hist k r1 r2
     raw="$(awk -F'\t' 'NF>=3 {print $3}' "$_NLCMD_STATE/saved.tsv" 2>/dev/null)"
     hist="$(fc -ln 1 2>/dev/null)"
     local -a h; h=( ${(Oa)${(f)hist}} ); h=( ${(u)h[1,2000]} )
     _nlcmd_ghosts=( ${(f)raw} $h )
-    local k r1 r2
     r1="$(bindkey '^[[C')"; r2="$(bindkey '^[OC')"
     bindkey '^[[C' _nlcmd_accept_ghost; bindkey '^[OC' _nlcmd_accept_ghost
+    add-zle-hook-widget line-pre-redraw _nlcmd_redraw
     _nlcmd_editing=1
     vared -h -p '$ ' line; k=$?
     _nlcmd_editing=0
+    add-zle-hook-widget -d line-pre-redraw _nlcmd_redraw
     bindkey '^[[C' "${r1##* }"; bindkey '^[OC' "${r2##* }"
     return $k
 }
