@@ -5,7 +5,7 @@ NLCMD_HOME="${NLCMD_HOME:-$HOME/.local/share/nlcmd}"
 
 _NLCMD_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/nlcmd"
 
-_nlcmd_py() { PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@"; }
+_nlcmd_py() { NLCMD_SHELL=bash PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@"; }
 
 # The last command you ran in this shell that isn't a cmd call (for "cmd save").
 _nlcmd_last_run() {
@@ -91,7 +91,11 @@ _nlcmd_complete_bash() {
     local cur="${COMP_WORDS[COMP_CWORD]}" names
     names="$(awk -F'\t' 'NF>=3{print $1}' "$_NLCMD_STATE/saved.tsv" 2>/dev/null)"
     if [ "$COMP_CWORD" -eq 1 ]; then
-        COMPREPLY=( $(compgen -W "help save saved unsave rename explain install remove find open mount show kill --explain --misses --version --uninstall $names" -- "$cur") )
+        COMPREPLY=( $(compgen -W "help save saved unsave rename explain key ai install remove find open mount show kill --offline --explain --misses --version --uninstall $names" -- "$cur") )
+    elif [ "$COMP_CWORD" -eq 2 ] && [ "${COMP_WORDS[1]}" = key ]; then
+        COMPREPLY=( $(compgen -W "add test model models remove" -- "$cur") )
+    elif [ "$COMP_CWORD" -eq 2 ] && [ "${COMP_WORDS[1]}" = ai ]; then
+        COMPREPLY=( $(compgen -W "on off" -- "$cur") )
     elif [ "$COMP_CWORD" -eq 2 ] && { [ "${COMP_WORDS[1]}" = unsave ] || [ "${COMP_WORDS[1]}" = rename ]; }; then
         COMPREPLY=( $(compgen -W "$names" -- "$cur") )
     else

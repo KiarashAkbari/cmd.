@@ -15,7 +15,7 @@ import re
 import shlex
 import sys
 
-from . import lookup, misses, model, safety, saved
+from . import ai, lookup, misses, model, safety, saved
 from . import slots as S
 from .intents import INTENTS
 
@@ -74,6 +74,17 @@ def _explain(text):
     if not m:
         return False
     target = m.group(1).strip().strip("`'\"")
+    cfg = ai.active()
+    if cfg:
+        try:
+            _err(ai.explain(target, cfg))
+            level, reasons = safety.check(target)
+            if level in ("dangerous", "blocked"):
+                _err(f"cmd. safety check ({level}): {'; '.join(reasons)}")
+            _err(f"(explained by {cfg['provider']} · {cfg['model']})")
+            return True
+        except ai.AIError as e:
+            _err(f"AI unavailable ({e}); explaining offline.")
     found = lookup.explain(target)
     if not found:
         return False
@@ -203,12 +214,44 @@ def _unseen_words(intent, text, command):
     return [w for w in lookup.tokens(text) if w not in _VOCAB[intent] and w not in used and not w.isdigit()]
 
 
-def suggest(text, explain=False, interactive=False):
+def _finish(command, note, on_empty=""):
+    level, reasons = safety.check(command)
+    if lookup.has_placeholders(command):
+        reasons.append("has {{...}} blanks to fill in")
+        if level == "safe":
+            level = "caution"
+    return level, command, "; ".join(reasons), note, on_empty
+
+
+def suggest(text, explain=False, interactive=False, use_ai=True):
     """Return (level, command, reason, note, on_empty)."""
     hit = saved.match(text)
     if hit:
         level, reasons = safety.check(hit[1])
         return level, hit[1], "; ".join(reasons), f"Your saved command '{hit[0]}'", ""
+    cfg = ai.active() if use_ai else None
+    fallback = ""
+    if cfg:                                   # tier 0: your own AI model answers everything
+        try:
+            command, note = ai.suggest(text, cfg)
+            if explain:
+                _err(f"tier 0 (AI): {command or '(no command)'}")
+            if not command:
+                return "unknown", "", note, "", ""
+            return _finish(command, note)
+        except ai.AIError as e:
+            fallback = f"AI unavailable ({e}); used the offline engine. "
+            if explain:
+                _err(f"tier 0 (AI) failed: {e}")
+    result = _offline(text, explain, interactive)
+    if fallback and result[0] != "unknown":
+        result = result[:3] + ((fallback + result[3]).strip(),) + result[4:]
+    elif fallback:
+        result = result[:2] + (fallback + result[2],) + result[3:]
+    return result
+
+
+def _offline(text, explain=False, interactive=False):
     intent, conf = _tier1(text, explain)
     command, note, on_empty = None, "", ""
 
@@ -263,16 +306,10 @@ def suggest(text, explain=False, interactive=False):
         if t2 == "cancel":
             return "unknown", "", "Cancelled.", "", ""
         command, note = t2
-    # Tier 3 (optional local LLM) plugs in here.
-
     if not command:
-        return "unknown", "", "I'm not sure how to do that yet.", "", ""
-    level, reasons = safety.check(command)
-    if lookup.has_placeholders(command):
-        reasons.append("has {{...}} blanks to fill in")
-        if level == "safe":
-            level = "caution"
-    return level, command, "; ".join(reasons), note, on_empty
+        hint = "" if ai.load() else " Connect an AI model for anything:  cmd key add"
+        return "unknown", "", "I'm not sure how to do that yet." + hint, "", ""
+    return _finish(command, note, on_empty)
 
 
 HELP_TOP = """cmd. - plain English in, Linux command out. Works offline; nothing runs until you press Enter.
@@ -287,13 +324,16 @@ Things you can ask (just type them after cmd):
   Drives      mount drive D, unmount drive D, list my disks
   Sound etc.  volume 50, brightness 70, take a screenshot, battery status, no sound
   System      system logs, fix broken packages, shut down in 30 minutes, change my password
-  Anything else: I search ~31,000 examples from tldr-pages and let you pick.
+  Anything else: I search ~31,000 examples from tldr-pages, or ask your AI model if you added one.
 
 Handy:
   cmd explain <command>      what a command does, in plain English
   cmd save [name]            save the last command you ran
   cmd saved                  list your saved commands; run one with  cmd <name>
   cmd unsave <name>          remove one  (cmd rename <old> <new> to rename)
+  cmd key add                connect your own AI (OpenAI, Claude, Gemini, OpenRouter, Ollama...)
+  cmd key | cmd key test     see or test it;  cmd ai off / on  pauses it;  cmd key remove
+  cmd --offline <request>    skip the AI once
   cmd --explain <request>    show what I'd do and why, run nothing
   cmd --misses               what I couldn't handle (kept only on this machine; cmd --forget clears it)
   cmd --version | --uninstall
@@ -327,6 +367,11 @@ _SAVE_RE = re.compile(r"^(?:save|keep|fav|favorite|favourite|bookmark)(?: (?:thi
 _SAVED_RE = re.compile(r"^(?:saved|my saved|list saved|show saved|(?:show |list )?(?:my )?saved commands|"
                        r"favorites|favourites|favs|bookmarks|my commands)[\s?]*$", re.I)
 _UNSAVE_RE = re.compile(r"^(?:unsave|delete saved|remove saved|unfav|unbookmark) ([\w.\-]+)$", re.I)
+_KEY_RE = re.compile(r"^(?:key|keys|ai|api key|api|model)(?: (add|set|setup|connect|new|change|status|show|"
+                     r"test|check|remove|delete|rm|forget|off|pause|disable|on|resume|enable|models|list|"
+                     r"model|use)(?: (.+))?)?$", re.I)
+_CONNECT_RE = re.compile(r"^(?:connect|add|set ?up|use) (?:an? |my )?(?:ai|api key|key|model|llm)"
+                         r"(?: (\w+))?$", re.I)
 _RENAME_RE = re.compile(r"^rename ([\w.\-]+) (?:to |as )?([\w.\-]+)$", re.I)
 
 
@@ -339,6 +384,27 @@ def _info(message):
 def _control(text, history_line=None):
     """help / save / saved / unsave / rename. Returns an exit code, or None if not one of these."""
     t = text.strip()
+    m = _CONNECT_RE.match(t)
+    if m:
+        return _info(ai.setup((m.group(1) or "").lower() or None))
+    m = _KEY_RE.match(t)
+    if m:
+        verb, arg = (m.group(1) or "status").lower(), (m.group(2) or "").strip()
+        if verb in ("add", "set", "setup", "connect", "new", "change"):
+            return _info(ai.setup(arg.lower() or None))
+        if verb in ("test", "check"):
+            return _info(ai.test())
+        if verb in ("remove", "delete", "rm", "forget"):
+            return _info(ai.remove())
+        if verb in ("off", "pause", "disable"):
+            return _info(ai.toggle(False))
+        if verb in ("on", "resume", "enable"):
+            return _info(ai.toggle(True))
+        if verb in ("models", "list"):
+            return _info(ai.models())
+        if verb in ("model", "use"):
+            return _info(ai.set_model(arg) if arg else ai.models())
+        return _info(ai.status())
     if _HELP_RE.match(t):
         return _info(help_text().rstrip("\n"))
     m = _SAVE_RE.match(t)
@@ -377,6 +443,10 @@ def main(argv):
     history_line = None
     if argv and argv[0] == "--save":             # wrapper: --save <last shell command> <request words...>
         history_line, argv = (argv[1] if len(argv) > 1 else ""), argv[2:]
+    use_ai = True
+    if argv and argv[0] in ("--offline", "-o"):
+        use_ai, argv = False, argv[1:]
+        ai.OFFLINE = True
     explain = bool(argv) and argv[0] == "--explain"
     if explain:
         argv = argv[1:]
@@ -391,7 +461,7 @@ def main(argv):
     if _explain(text):
         print(SEP.join(["info", "", "", "", ""]))
         return 0
-    result = suggest(text, explain, interactive=not explain)
+    result = suggest(text, explain, interactive=not explain, use_ai=use_ai)
     if explain:
         level, command, reason, note, _ = result
         _err(f"result: [{level}] {command or '(none)'}" + (f"  ({reason})" if reason else ""))

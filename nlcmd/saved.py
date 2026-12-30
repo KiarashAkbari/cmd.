@@ -13,7 +13,7 @@ PATH = os.path.join(DIR, "saved.tsv")
 LAST = os.path.join(DIR, "last.tsv")
 STOP = {"a", "an", "the", "my", "me", "i", "to", "of", "in", "on", "for", "is", "are", "and", "how",
         "do", "can", "you", "please", "what", "whats", "show", "it", "this", "that", "with", "all"}
-RESERVED = {"save", "saved", "unsave", "help", "explain", "rename", "list"}
+RESERVED = {"save", "saved", "unsave", "help", "explain", "rename", "list", "key", "keys", "ai", "model", "api"}
 
 
 def _clean(s):

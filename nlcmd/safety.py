@@ -13,8 +13,10 @@ _ORDER = {SAFE: 0, CAUTION: 1, DANGEROUS: 2, BLOCKED: 3}
 
 # Patterns that are never allowed.
 _BLOCKED = [
-    (r"\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(-[a-zA-Z]*\s+)*(/|/\*|~|~/|\$HOME)(\s|$)",
+    (r"\brm\s+(--?[\w-]*\s+)*-[a-zA-Z]*[rR][a-zA-Z]*\s+(--?[\w-]*\s+)*[\"']?(/|/\*|~|~/|~/\*|\$HOME/?\*?)[\"']?(\s|$)",
      "recursive delete of / or home"),
+    (r"--no-preserve-root", "removes the safety lock on deleting /"),
+    (r"\b(ba|z)?sh\s+-c\s+[\"']?\$\(\s*(curl|wget)\b", "runs a downloaded script"),
     (r"\b(mkfs(\.\w+)?|wipefs)\b", "formats a disk"),
     (r"\bdd\b.*\bof=/dev/(sd|nvme|hd|vd|mmcblk)", "overwrites a disk"),
     (r">\s*/dev/(sd|nvme|hd|vd|mmcblk)", "writes directly to a disk"),

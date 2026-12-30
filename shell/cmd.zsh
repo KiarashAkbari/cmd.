@@ -4,7 +4,7 @@
 NLCMD_HOME="${NLCMD_HOME:-$HOME/.local/share/nlcmd}"
 _NLCMD_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/nlcmd"
 
-_nlcmd_py() { PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@"; }
+_nlcmd_py() { NLCMD_SHELL=zsh PYTHONPATH="$NLCMD_HOME" python3 -m nlcmd "$@"; }
 
 # The last command you ran in this shell that isn't a cmd call (for "cmd save").
 _nlcmd_last_run() {
@@ -175,13 +175,21 @@ _nlcmd_complete() {
             'help:what cmd. can do' 'save:save the last command you ran' 'saved:list your saved commands'
             'unsave:remove a saved command' 'rename:rename a saved command'
             'explain:what a command does, in plain English'
+            'key:connect or check your own AI model' 'ai:turn your AI model on or off'
             'install:install an app' 'remove:uninstall an app' 'find:find a file or text'
             'open:open an app, file or link' 'mount:attach a drive, e.g. mount drive D'
             'show:show wifi networks, disk space, logs...' 'kill:stop a program'
-            '--explain:show what cmd would do, run nothing' '--misses:what cmd could not handle'
+            '--offline:skip the AI for this request' '--explain:show what cmd would do, run nothing' '--misses:what cmd could not handle'
             '--version:show the version' '--uninstall:remove cmd.' )
         (( ${#mine} )) && _describe -t saved 'your saved commands' mine
         _describe -t words 'cmd.' words2
+    elif [[ "${words[2]}" == key && CURRENT -eq 3 ]]; then
+        words2=( 'add:connect a provider (hidden key prompt)' 'test:check it works' 'model:switch model'
+                 'models:list models' 'remove:delete the key from this machine' )
+        _describe -t key 'cmd key' words2
+    elif [[ "${words[2]}" == ai && CURRENT -eq 3 ]]; then
+        words2=( 'on:AI answers every request' 'off:pause it, stay offline' )
+        _describe -t ai 'cmd ai' words2
     elif [[ "${words[2]}" == (unsave|rename) && CURRENT -eq 3 ]]; then
         _describe -t saved 'your saved commands' mine
     else
